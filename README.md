@@ -89,7 +89,7 @@ A 50-question benchmark over 2011 data, graded by **executing** the predicted SQ
 | Average latency | 1.2s / question | 5.8s / question |
 | Tool calls completed | — | 50/50 = 100% |
 
-The agent is **+8 percentage points** more accurate, at the cost of ~4.5x latency. That is the tradeoff this project is about: tool execution, business rules, and auditability are not free.
+The agent is **+8 percentage points** more accurate, at the cost of ~5x latency. That is the tradeoff this project is about: tool execution, business rules, and auditability are not free.
 
 | Category | Questions | Correct | Accuracy |
 |---|---:|---:|---:|
