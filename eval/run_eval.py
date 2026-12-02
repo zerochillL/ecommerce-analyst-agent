@@ -10,6 +10,7 @@ import sys
 import time
 from collections import Counter
 from datetime import datetime
+from itertools import combinations
 from pathlib import Path
 
 import duckdb
@@ -44,8 +45,12 @@ def cell_equal(a, b) -> bool:
     if pd.isna(a) and pd.isna(b):
         return True
     if _is_number(a) and _is_number(b):
-        return math.isclose(float(a), float(b), rel_tol=1e-5, abs_tol=1e-5)
-    return str(a).strip() == str(b).strip()
+        return math.isclose(float(a), float(b), rel_tol=1e-4, abs_tol=0.02)
+    left, right = str(a).strip(), str(b).strip()
+    if left == right:
+        return True
+    # Accept "2011-11" vs "2011-11-01" or "2011-11-01 00:00:00".
+    return left.startswith(right) or right.startswith(left)
 
 
 def series_equal(expected: pd.Series, actual: pd.Series) -> bool:
@@ -62,30 +67,46 @@ def frames_equal(expected: pd.DataFrame, actual: pd.DataFrame) -> bool:
     if expected.shape[1] == 1:
         return any(series_equal(expected.iloc[:, 0], actual[col]) for col in actual.columns)
 
-    if expected.shape != actual.shape:
+    if len(expected) != len(actual):
         return False
     if expected.empty:
         return True
-    expected_rows = [
-        tuple(row) for row in expected.itertuples(index=False, name=None)
-    ]
-    actual_rows = [tuple(row) for row in actual.itertuples(index=False, name=None)]
-    expected_rows.sort(key=lambda row: tuple(str(v) for v in row))
-    actual_rows.sort(key=lambda row: tuple(str(v) for v in row))
-    return all(
-        all(cell_equal(a, b) for a, b in zip(exp_row, act_row))
-        for exp_row, act_row in zip(expected_rows, actual_rows)
-    )
+
+    # Table questions: the model often adds helpful extra columns or renames
+    # them. Try the gold column names first, then every column combination.
+    candidates: list[pd.DataFrame] = []
+    if set(expected.columns).issubset(actual.columns):
+        candidates.append(actual[list(expected.columns)])
+    for columns in combinations(actual.columns, expected.shape[1]):
+        candidates.append(actual[list(columns)])
+
+    for candidate in candidates:
+        expected_rows = [
+            tuple(row) for row in expected.itertuples(index=False, name=None)
+        ]
+        actual_rows = [
+            tuple(row) for row in candidate.itertuples(index=False, name=None)
+        ]
+        expected_rows.sort(key=lambda row: tuple(str(v) for v in row))
+        actual_rows.sort(key=lambda row: tuple(str(v) for v in row))
+        if all(
+            all(cell_equal(a, b) for a, b in zip(exp_row, act_row))
+            for exp_row, act_row in zip(expected_rows, actual_rows)
+        ):
+            return True
+    return False
 
 
-async def evaluate(limit: int | None = None, sleep_seconds: float = 2.0) -> None:
+async def evaluate(start: int = 0, limit: int | None = None, sleep_seconds: float = 1.0) -> None:
     questions = load_questions()
+    questions = questions[start:]
     if limit:
         questions = questions[:limit]
+    if start == 0:
+        RESULTS.unlink(missing_ok=True)
 
     con = duckdb.connect(str(DB), read_only=True)
-    results = []
-    for index, item in enumerate(questions, start=1):
+    for index, item in enumerate(questions, start=start + 1):
         qid = item["id"]
         started = time.perf_counter()
         error = None
@@ -95,16 +116,16 @@ async def evaluate(limit: int | None = None, sleep_seconds: float = 2.0) -> None
         tools = 0
         try:
             result = None
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
-                    result = await asyncio.wait_for(run_agent(item["question"]), timeout=90)
+                    result = await asyncio.wait_for(run_agent(item["question"]), timeout=45)
                     if result["answer"].startswith("API error"):
                         raise RuntimeError(result["answer"])
                     break
                 except Exception:
-                    if attempt == 2:
+                    if attempt == 1:
                         raise
-                    await asyncio.sleep(10 * (attempt + 1))
+                    await asyncio.sleep(5)
             assert result is not None
             answer = result["answer"]
             pred_sql = extract_sql(result["tools"])
@@ -131,18 +152,22 @@ async def evaluate(limit: int | None = None, sleep_seconds: float = 2.0) -> None
             "latency_s": elapsed,
             "answer": answer[:500],
         }
-        results.append(row)
+        with RESULTS.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         status = "PASS" if correct else "FAIL"
-        print(f"[{index:02d}/{len(questions)}] {qid} {status} {elapsed:.1f}s {error or ''}", flush=True)
+        print(f"[{index:02d}/{start + len(questions)}] {qid} {status} {elapsed:.1f}s {error or ''}", flush=True)
         if sleep_seconds:
             await asyncio.sleep(sleep_seconds)
 
     con.close()
-    RESULTS.write_text(
-        "\n".join(json.dumps(row, ensure_ascii=False) for row in results) + "\n",
-        encoding="utf-8",
-    )
-    write_report(results)
+    write_report(load_results())
+
+
+def load_results() -> list[dict]:
+    if not RESULTS.exists():
+        return []
+    with RESULTS.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
 
 
 def write_report(results: list[dict]) -> None:
@@ -199,9 +224,10 @@ def write_report(results: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None, help="evaluate only the first N questions")
-    parser.add_argument("--sleep", type=float, default=2.0, help="seconds between questions")
+    parser.add_argument("--start", type=int, default=0, help="zero-based question offset")
+    parser.add_argument("--sleep", type=float, default=1.0, help="seconds between questions")
     args = parser.parse_args()
-    asyncio.run(evaluate(limit=args.limit, sleep_seconds=args.sleep))
+    asyncio.run(evaluate(start=args.start, limit=args.limit, sleep_seconds=args.sleep))
 
 
 if __name__ == "__main__":

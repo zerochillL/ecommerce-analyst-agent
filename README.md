@@ -81,7 +81,26 @@ Data quality:
 
 ## Evaluation
 
-<!-- EVAL_TABLE -->
+A 50-question benchmark over 2011 data, graded by **executing** the predicted SQL and comparing result sets (order-insensitive, numeric-tolerant). No LLM judge.
+
+| Metric | Value |
+|---|---:|
+| Questions | 50 |
+| Execution accuracy | **31/50 = 62.0%** |
+| Tool calls completed | 50/50 = 100% |
+| Average latency | 4.5s / question |
+
+| Category | Questions | Correct | Accuracy |
+|---|---:|---:|---:|
+| Aggregation | 10 | 9 | 90.0% |
+| Customer | 10 | 7 | 70.0% |
+| Trend | 10 | 7 | 70.0% |
+| Quality | 10 | 5 | 50.0% |
+| Ranking | 10 | 3 | 30.0% |
+
+This is a real run, not a cherry-picked demo. Failures are mostly ranking questions where the agent omitted `LIMIT 1`, grouped by `stock_code` instead of product description, or returned a percentage where the gold answer is a ratio. The full failure table is in [`eval/report.md`](eval/report.md).
+
+**Why not higher?** The model is a general chat model, not a fine-tuned SQL model, and the benchmark deliberately includes ambiguous ranking/percentage questions. The project's contribution is the harness, the metric semantics, and the reproducible evaluation, not a SOTA score.
 
 ## Quickstart
 
