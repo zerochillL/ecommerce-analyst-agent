@@ -5,11 +5,18 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
 from pathlib import Path
 
 import duckdb
 from pydantic import BaseModel, Field
 from openharness.tools.base import BaseTool, ToolExecutionContext, ToolResult
+
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.security import check_table_role  # noqa: E402
 
 
 class ProfileDataInput(BaseModel):
@@ -30,13 +37,15 @@ class ProfileDataTool(BaseTool):
     async def execute(self, arguments: BaseModel, context: ToolExecutionContext) -> ToolResult:
         assert isinstance(arguments, ProfileDataInput)
         db_path = Path(context.cwd) / "data" / "retail.duckdb"
-        return await asyncio.to_thread(self._run, arguments, db_path)
+        role = str(context.metadata.get("role", "manager"))
+        return await asyncio.to_thread(self._run, arguments, db_path, role, Path(context.cwd))
 
-    def _run(self, arguments: ProfileDataInput, db_path: Path) -> ToolResult:
+    def _run(self, arguments: ProfileDataInput, db_path: Path, role: str, cwd: Path) -> ToolResult:
         try:
             table = arguments.table.strip()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
                 raise ValueError("非法表名")
+            check_table_role(table, role, "profile_data", cwd)
             if not db_path.exists():
                 return ToolResult(output=f"数据库不存在：{db_path}", is_error=True)
 
@@ -55,5 +64,7 @@ class ProfileDataTool(BaseTool):
                 output=json.dumps(payload, ensure_ascii=False, default=str),
                 metadata={"columns": len(df)},
             )
+        except PermissionError as exc:
+            return ToolResult(output=str(exc), is_error=True)
         except Exception as exc:  # noqa: BLE001
             return ToolResult(output=f"PROFILE_ERROR: {exc}", is_error=True)

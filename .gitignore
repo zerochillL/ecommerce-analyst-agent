@@ -16,6 +16,7 @@ data/*.duckdb
 
 # local caches / tooling
 .cache/
+logs/
 
 # OpenHarness runtime state
 .openharness/data/

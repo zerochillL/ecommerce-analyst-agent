@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +15,12 @@ import sqlglot
 from pydantic import BaseModel, Field
 from sqlglot import exp
 from openharness.tools.base import BaseTool, ToolExecutionContext, ToolResult
+
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.security import check_sql_role  # noqa: E402
 
 
 class MakeChartInput(BaseModel):
@@ -38,11 +45,13 @@ class MakeChartTool(BaseTool):
     async def execute(self, arguments: BaseModel, context: ToolExecutionContext) -> ToolResult:
         assert isinstance(arguments, MakeChartInput)
         db_path = Path(context.cwd) / "data" / "retail.duckdb"
-        return await asyncio.to_thread(self._run, arguments, db_path)
+        role = str(context.metadata.get("role", "manager"))
+        return await asyncio.to_thread(self._run, arguments, db_path, role, Path(context.cwd))
 
-    def _run(self, arguments: MakeChartInput, db_path: Path) -> ToolResult:
+    def _run(self, arguments: MakeChartInput, db_path: Path, role: str, cwd: Path) -> ToolResult:
         try:
             sql = self._validate(arguments.sql)
+            check_sql_role(sql, role, "make_chart", cwd)
             if not db_path.exists():
                 return ToolResult(output=f"数据库不存在：{db_path}", is_error=True)
 
@@ -75,6 +84,8 @@ class MakeChartTool(BaseTool):
                 output=json.dumps({"figure": json.loads(fig.to_json()), "row_count": len(df)}, ensure_ascii=False),
                 metadata={"row_count": len(df)},
             )
+        except PermissionError as exc:
+            return ToolResult(output=str(exc), is_error=True)
         except Exception as exc:  # noqa: BLE001
             return ToolResult(output=f"CHART_ERROR: {exc}", is_error=True)
 

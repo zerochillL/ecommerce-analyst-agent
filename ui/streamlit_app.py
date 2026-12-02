@@ -26,8 +26,8 @@ from scripts.bootstrap_data import ensure_database  # noqa: E402
 from src.agent_runner import run_agent  # noqa: E402
 
 
-def run_agent_sync(question: str) -> dict:
-    return asyncio.run(run_agent(question))
+def run_agent_sync(question: str, role: str) -> dict:
+    return asyncio.run(run_agent(question, role=role))
 
 st.set_page_config(
     page_title="E-commerce Analyst Agent",
@@ -75,7 +75,16 @@ st.caption(
     "数据：UCI Online Retail II，106 万行真实交易。"
 )
 
+role = st.sidebar.selectbox(
+    "Role (RBAC demo)",
+    ["manager", "uk_analyst"],
+    help="manager: all countries; uk_analyst: United Kingdom only",
+)
+if role == "uk_analyst":
+    st.info("当前角色：UK analyst，只能查询 `sales_uk` / `transactions_uk`，越权 SQL 会被工具层拒绝。")
+
 with st.sidebar:
+    st.caption(f"当前角色：`{role}`")
     st.subheader("示例问题")
     for i, example in enumerate(EXAMPLES):
         if st.button(example, key=f"example_{i}", use_container_width=True):
@@ -119,7 +128,7 @@ if prompt:
 
     with st.chat_message("assistant"):
         with st.spinner("Agent 正在查库、计算、画图..."):
-            result = run_agent_sync(prompt)
+            result = run_agent_sync(prompt, role)
         st.markdown(result["answer"])
         for figure in result["figures"]:
             st.plotly_chart(pio.from_json(figure), use_container_width=True)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
 from pathlib import Path
 
 import duckdb
@@ -12,6 +13,12 @@ import sqlglot
 from pydantic import BaseModel, Field
 from sqlglot import exp
 from openharness.tools.base import BaseTool, ToolExecutionContext, ToolResult
+
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.security import check_sql_role  # noqa: E402
 
 
 class DuckDBQueryInput(BaseModel):
@@ -35,11 +42,13 @@ class DuckDBQueryTool(BaseTool):
     async def execute(self, arguments: BaseModel, context: ToolExecutionContext) -> ToolResult:
         assert isinstance(arguments, DuckDBQueryInput)
         db_path = Path(context.cwd) / "data" / "retail.duckdb"
-        return await asyncio.to_thread(self._run, arguments, db_path)
+        role = str(context.metadata.get("role", "manager"))
+        return await asyncio.to_thread(self._run, arguments, db_path, role, Path(context.cwd))
 
-    def _run(self, arguments: DuckDBQueryInput, db_path: Path) -> ToolResult:
+    def _run(self, arguments: DuckDBQueryInput, db_path: Path, role: str, cwd: Path) -> ToolResult:
         try:
             sql = self._validate(arguments.sql)
+            check_sql_role(sql, role, "duckdb_query", cwd)
             limited_sql = f"SELECT * FROM ({sql}) AS _limited LIMIT {arguments.limit}"
 
             if not db_path.exists():
@@ -64,6 +73,8 @@ class DuckDBQueryTool(BaseTool):
                 output=json.dumps(payload, ensure_ascii=False, default=str),
                 metadata={"row_count": len(df), "truncated": len(df) >= arguments.limit},
             )
+        except PermissionError as exc:
+            return ToolResult(output=str(exc), is_error=True)
         except Exception as exc:  # noqa: BLE001 - tool errors must not crash the agent loop
             return ToolResult(output=f"SQL_ERROR: {exc}", is_error=True)
 

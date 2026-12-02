@@ -22,14 +22,31 @@ from openharness.engine.stream_events import (  # noqa: E402
 )
 from openharness.ui.runtime import build_runtime, close_runtime  # noqa: E402
 
+from src.security import normalize_role  # noqa: E402
 
-async def run_agent(question: str) -> dict[str, Any]:
+ROLE_RULES = {
+    "manager": "You may query `sales` and `transactions` for all countries.",
+    "uk_analyst": (
+        "You may only query `sales_uk` and `transactions_uk` (United Kingdom). "
+        "Never query `sales` or `transactions`; if the user asks for other countries, "
+        "explain that the role does not have access."
+    ),
+}
+
+
+async def run_agent(question: str, role: str = "manager") -> dict[str, Any]:
     """Run one question through OpenHarness and collect text, tools, and charts."""
+    role = normalize_role(role)
     bundle = await build_runtime(
         cwd=str(ROOT),
         model=os.getenv("OPENAI_MODEL", "deepseek-chat"),
         api_format="openai",
         permission_mode="auto",
+    )
+    bundle.engine.tool_metadata["role"] = role
+    bundle.engine.set_system_prompt(
+        bundle.engine.system_prompt
+        + f"\n\n## Access control\nCurrent role: {role}. {ROLE_RULES[role]}"
     )
     text: list[str] = []
     tool_events: list[dict[str, Any]] = []
@@ -75,6 +92,7 @@ async def run_agent(question: str) -> dict[str, Any]:
         "figures": figures,
         "usage": str(usage) if usage else "",
         "error": error,
+        "role": role,
     }
 
 

@@ -17,6 +17,7 @@ Most "text-to-SQL" demos stop at a prompt. This one focuses on the parts that ma
 - a real **agent harness** (tool loop, permission checks, context compaction, skill loading);
 - a **read-only SQL tool** with AST validation, single-statement enforcement, `LIMIT`, and file-function blocking;
 - **business semantics encoded once** in a `sales` view and a `SKILL.md`, instead of being re-explained in every prompt;
+- a **minimal RBAC layer** that enforces table-level access in the tools, not in the prompt;
 - a **reproducible 50-question evaluation** with execution accuracy, not cherry-picked screenshots.
 
 ## Demo
@@ -26,6 +27,9 @@ Most "text-to-SQL" demos stop at a prompt. This one focuses on the parts that ma
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ecommerce-analyst-agent-xkq8el4yvgydo8d3q7happt.streamlit.app/)
 
 The free Streamlit instance may sleep; the first request can take a few seconds.
+
+Use the sidebar **Role** selector to try `manager` (all countries) vs `uk_analyst`
+(UK-only). A `uk_analyst` query against `sales` is rejected by the tool layer.
 
 Run locally:
 
@@ -176,6 +180,29 @@ docker run --rm -p 8501:8501 --env-file .env ecommerce-agent
 ```
 
 Full instructions: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+## RBAC demo
+
+The Streamlit sidebar has a role selector:
+
+| Role | Allowed tables | Scope |
+|---|---|---|
+| `manager` | `sales`, `transactions` | all countries |
+| `uk_analyst` | `sales_uk`, `transactions_uk` | United Kingdom only |
+
+Enforcement is **in the tool layer**, not in the prompt:
+
+- `duckdb_query`, `make_chart`, and `profile_data` parse table references and reject tables outside the role.
+- A denied query returns `PERMISSION_DENIED` to the model; the model can explain it, but cannot bypass it.
+- Every allowed/denied call is appended to `logs/audit.jsonl` (gitignored).
+
+Tests cover manager access, UK-only access, denied cross-country access, and audit logging:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -q
+```
+
+This is a demo, not a production IAM system: there is no SSO, no row-level policy engine, and the allowlist is table-level. It is meant to show where enforcement belongs.
 
 ## Design decisions
 

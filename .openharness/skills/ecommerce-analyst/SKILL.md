@@ -17,6 +17,8 @@ Table: `transactions` (all rows, including cancellations/returns)
 
 View: `sales` (already filtered to positive sales: `NOT is_cancellation AND quantity > 0 AND unit_price > 0`). **Use `sales` for GMV, revenue, orders, AOV, and customer metrics.** Use `transactions` only when you need refunds/cancellations.
 
+UK-only views: `sales_uk`, `transactions_uk`. If the current role is `uk_analyst`, use only these two; the tool layer rejects `sales`/`transactions`.
+
 | Column | Meaning |
 |---|---|
 | `invoice_no` | Invoice number. Starts with `C` for a cancellation. |

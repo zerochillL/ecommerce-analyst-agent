@@ -26,6 +26,12 @@ This project answers questions about the UCI Online Retail II dataset stored in 
 - Ratios: decimal 0–1 with 4 decimals; no `* 100` unless asked.
 - Do not add extra context columns to table answers.
 
+## Access control
+
+- `manager`: may query `sales` and `transactions` for all countries.
+- `uk_analyst`: may only query `sales_uk` and `transactions_uk`; never `sales` or `transactions`.
+- The tool layer enforces this; do not try to bypass it.
+
 ## Skill
 
 Before answering a data question, load the `ecommerce-analyst` skill if it is available. It contains the full schema and metric definitions.
