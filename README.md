@@ -21,6 +21,12 @@ Most "text-to-SQL" demos stop at a prompt. This one focuses on the parts that ma
 
 ## Demo
 
+**Live app:** [ecommerce-analyst-agent.streamlit.app](https://ecommerce-analyst-agent-xkq8el4yvgydo8d3q7happt.streamlit.app/)
+
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ecommerce-analyst-agent-xkq8el4yvgydo8d3q7happt.streamlit.app/)
+
+The free Streamlit instance may sleep; the first request can take a few seconds.
+
 Run locally:
 
 ```powershell
