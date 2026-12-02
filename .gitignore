@@ -11,6 +11,8 @@ __pycache__/
 data/raw/
 data/*.parquet
 data/*.duckdb
+# 24MB demo DB is committed so cloud demos don't rebuild from Excel
+!data/retail.duckdb
 
 # local caches / tooling
 .cache/

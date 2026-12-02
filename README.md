@@ -159,8 +159,8 @@ Run the direct-LLM baseline:
 
 **Streamlit Community Cloud:** push the repo, create an app with main file
 `ui/streamlit_app.py`, add `OPENAI_API_KEY` / `OPENAI_BASE_URL` /
-`OPENAI_MODEL` as secrets, then deploy. The first launch shows a
-**“下载并构建数据”** button because the DuckDB file is gitignored.
+`OPENAI_MODEL` as secrets, then deploy. A 24 MB `data/retail.duckdb` is
+committed for the demo, so the app starts without rebuilding from Excel.
 
 **Docker:**
 
@@ -188,7 +188,7 @@ Full instructions: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 ```
 ecommerce-agent/
 ├─ .openharness/            # agent plugin + skill + project config
-├─ data/                    # downloaded data and DuckDB (gitignored)
+├─ data/                    # committed demo DuckDB + gitignored raw data
 ├─ eval/                    # 50 questions, runner, report
 ├─ mcp_server/              # MCP server exposing duckdb_query
 ├─ scripts/                 # download, build, smoke tests
@@ -217,7 +217,7 @@ ecommerce-agent/
 
 This is **not** a reproduction of an existing agent repository. It builds on [OpenHarness](https://github.com/HKUDS/OpenHarness) (MIT) as the agent runtime; the plugin tools, business skill, 50-question eval, Streamlit UI, and README are original to this repo.
 
-The dataset is [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) by Daqing Chen (2012), licensed CC BY 4.0, DOI [10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). It is downloaded at runtime and not committed.
+The dataset is [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) by Daqing Chen (2012), licensed CC BY 4.0, DOI [10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). The raw 43 MB Excel is not committed; a 24 MB derived DuckDB is included for the public demo.
 
 See [CREDITS.md](CREDITS.md) for the full attribution and dependency licenses.
 

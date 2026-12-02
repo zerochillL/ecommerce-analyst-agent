@@ -14,7 +14,8 @@ This repository is **not** a reproduction of an existing agent project. It build
 - Chen, D. (2012). *Online Retail II* [Dataset]. UCI Machine Learning Repository.
 - DOI: https://doi.org/10.24432/C5CG6D
 - License: CC BY 4.0
-- The dataset is downloaded at runtime by `scripts/download_data.py`; it is not committed to this repository.
+- The raw 43 MB Excel file is downloaded by `scripts/download_data.py` and is not committed.
+- A 24 MB derived `data/retail.duckdb` is committed for the public Streamlit demo.
 
 ## Other open-source dependencies
 

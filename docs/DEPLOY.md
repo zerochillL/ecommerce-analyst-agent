@@ -19,8 +19,10 @@
      ```
 6. Click **Deploy**.
 
-The first launch has no DuckDB file (it is gitignored). The app shows a
-**“下载并构建数据”** button; click it once and wait 1–3 minutes.
+The demo ships a 24 MB `data/retail.duckdb`, so the app should start without
+building from Excel. If the file is missing (for example after a fork that
+removes it), the app shows a **“下载并构建数据”** button; click it once and wait
+1–3 minutes.
 
 Notes:
 
