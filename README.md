@@ -177,6 +177,14 @@ ecommerce-agent/
 - Add a text-to-SQL baseline to quantify the harness/skill contribution.
 - Add more domains (finance, operations) behind the same tool interface.
 
+## Credits and scope
+
+This is **not** a reproduction of an existing agent repository. It builds on [OpenHarness](https://github.com/HKUDS/OpenHarness) (MIT) as the agent runtime; the plugin tools, business skill, 50-question eval, Streamlit UI, and README are original to this repo.
+
+The dataset is [Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) by Daqing Chen (2012), licensed CC BY 4.0, DOI [10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). It is downloaded at runtime and not committed.
+
+See [CREDITS.md](CREDITS.md) for the full attribution and dependency licenses.
+
 ## License
 
 MIT. Dataset: CC BY 4.0 (UCI).
