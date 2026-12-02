@@ -183,6 +183,8 @@ Full instructions: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## RBAC demo
 
+![RBAC demo: uk_analyst role uses sales_uk and returns UK-only GMV](docs/rbac-demo.png)
+
 The Streamlit sidebar has a role selector:
 
 | Role | Allowed tables | Scope |
