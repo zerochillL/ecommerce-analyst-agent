@@ -155,6 +155,22 @@ Run the direct-LLM baseline:
 .\.venv\Scripts\python.exe eval\run_baseline.py
 ```
 
+## Deploy
+
+**Streamlit Community Cloud:** push the repo, create an app with main file
+`ui/streamlit_app.py`, add `OPENAI_API_KEY` / `OPENAI_BASE_URL` /
+`OPENAI_MODEL` as secrets, then deploy. The first launch shows a
+**“下载并构建数据”** button because the DuckDB file is gitignored.
+
+**Docker:**
+
+```powershell
+docker build -t ecommerce-agent .
+docker run --rm -p 8501:8501 --env-file .env ecommerce-agent
+```
+
+Full instructions: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Design decisions
 
 **Why a `sales` view?** GMV must exclude cancellations, returns, and zero/negative prices. Encoding this once in the database removes a class of prompt-level mistakes; the 50-question eval showed the model follows the view reliably.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -13,7 +14,16 @@ if str(ROOT) not in sys.path:
 import plotly.io as pio
 import streamlit as st
 
-from src.agent_runner import run_agent
+# Streamlit Community Cloud exposes secrets via st.secrets, not env vars.
+for _key in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL"):
+    try:
+        if _key in st.secrets and not os.getenv(_key):
+            os.environ[_key] = str(st.secrets[_key])
+    except Exception:
+        pass
+
+from scripts.bootstrap_data import ensure_database  # noqa: E402
+from src.agent_runner import run_agent  # noqa: E402
 
 
 def run_agent_sync(question: str) -> dict:
@@ -24,6 +34,15 @@ st.set_page_config(
     page_icon="📊",
     layout="wide",
 )
+
+if not (ROOT / "data" / "retail.duckdb").exists():
+    st.title("📊 E-commerce Analyst Agent")
+    st.warning("首次运行需要下载并构建数据（约 45MB，1–3 分钟）。")
+    if st.button("下载并构建数据"):
+        with st.spinner("正在下载 UCI 数据并构建 DuckDB..."):
+            ensure_database()
+        st.rerun()
+    st.stop()
 
 EXAMPLES = [
     "2011 年总 GMV 是多少？",

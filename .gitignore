@@ -22,7 +22,8 @@ data/*.duckdb
 .openharness/cache/
 
 # streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 
 # OS
 .DS_Store
