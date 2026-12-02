@@ -1,0 +1,119 @@
+"""Streamlit demo for the e-commerce analyst agent."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import plotly.io as pio
+import streamlit as st
+
+from src.agent_runner import run_agent
+
+
+def run_agent_sync(question: str) -> dict:
+    return asyncio.run(run_agent(question))
+
+st.set_page_config(
+    page_title="E-commerce Analyst Agent",
+    page_icon="📊",
+    layout="wide",
+)
+
+EXAMPLES = [
+    "2011 年总 GMV 是多少？",
+    "近 12 个月每月 GMV 趋势，画折线图。",
+    "2011 年销售额 Top 10 的国家，画柱状图。",
+    "取消单占比和退款率是多少？",
+    "2011 年销售额最高的 10 个商品是什么？",
+]
+
+
+def render_tools(tools: list[dict]) -> None:
+    if not tools:
+        return
+    with st.expander("查看工具调用"):
+        for item in tools:
+            if item["phase"] == "start":
+                st.markdown(f"**调用 `{item['tool']}`**")
+                st.json(item["input"])
+            else:
+                st.markdown(
+                    f"**`{item['tool']}` 返回** "
+                    f"{'❌ 错误' if item.get('is_error') else '✅'}"
+                )
+                st.code(item.get("output", "")[:2000])
+
+
+st.title("📊 E-commerce Analyst Agent")
+st.caption(
+    "基于 OpenHarness + DuckDB 的电商运营分析 Agent。"
+    "数据：UCI Online Retail II，106 万行真实交易。"
+)
+
+with st.sidebar:
+    st.subheader("示例问题")
+    for i, example in enumerate(EXAMPLES):
+        if st.button(example, key=f"example_{i}", use_container_width=True):
+            st.session_state.pending_prompt = example
+
+    st.divider()
+    st.markdown(
+        """
+        **技术栈**
+
+        - OpenHarness：Agent Loop / Tool Registry / Permission
+        - DuckDB：列式分析引擎
+        - Plotly：图表
+        - DeepSeek：OpenAI-compatible 模型
+        """
+    )
+    if st.button("清空对话", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+        for figure in message.get("figures", []):
+            st.plotly_chart(pio.from_json(figure), use_container_width=True)
+        render_tools(message.get("tools", []))
+        if message.get("usage"):
+            st.caption(message["usage"])
+
+prompt = st.chat_input("问一个业务问题，例如：2011 年总 GMV 是多少？")
+if "pending_prompt" in st.session_state:
+    prompt = st.session_state.pop("pending_prompt")
+
+if prompt:
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        with st.spinner("Agent 正在查库、计算、画图..."):
+            result = run_agent_sync(prompt)
+        st.markdown(result["answer"])
+        for figure in result["figures"]:
+            st.plotly_chart(pio.from_json(figure), use_container_width=True)
+        render_tools(result["tools"])
+        if result["usage"]:
+            st.caption(result["usage"])
+
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": result["answer"],
+            "figures": result["figures"],
+            "tools": result["tools"],
+            "usage": result["usage"],
+        }
+    )

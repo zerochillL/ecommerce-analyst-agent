@@ -1,0 +1,12 @@
+openharness-ai==0.1.9
+duckdb>=2.0,<3
+pandas>=3.1
+openpyxl>=3.1
+pyarrow>=26
+sqlglot>=30
+plotly>=7
+streamlit>=1.67
+python-dotenv>=1.2
+fastmcp>=4.2
+pytest>=9
+requests>=2.34

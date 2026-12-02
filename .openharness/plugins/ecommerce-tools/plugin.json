@@ -1,0 +1,7 @@
+{
+  "name": "ecommerce-tools",
+  "version": "0.1.0",
+  "description": "DuckDB analytics tools for the e-commerce analyst agent",
+  "enabled_by_default": true,
+  "tools_dir": "tools"
+}

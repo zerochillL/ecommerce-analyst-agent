@@ -1,0 +1,163 @@
+# E-commerce Analyst Agent
+
+An LLM agent that answers e-commerce questions end-to-end: it loads the business skill, writes DuckDB SQL, runs it, draws a chart, and explains the result.
+
+Built on **OpenHarness** (agent loop, tool registry, permissions, skills) with **DuckDB** and **Streamlit**. Evaluated on a **50-question execution-accuracy benchmark**.
+
+```
+Question -> OpenHarness runtime -> ecommerce-analyst skill
+         -> duckdb_query / make_chart / profile_data
+         -> DuckDB (1,067,371 rows) -> answer + chart
+```
+
+## Why this project
+
+Most "text-to-SQL" demos stop at a prompt. This one focuses on the parts that make an agent usable:
+
+- a real **agent harness** (tool loop, permission checks, context compaction, skill loading);
+- a **read-only SQL tool** with AST validation, single-statement enforcement, `LIMIT`, and file-function blocking;
+- **business semantics encoded once** in a `sales` view and a `SKILL.md`, instead of being re-explained in every prompt;
+- a **reproducible 50-question evaluation** with execution accuracy, not cherry-picked screenshots.
+
+## Demo
+
+Run locally:
+
+```powershell
+streamlit run ui/streamlit_app.py
+```
+
+Example questions:
+
+- 2011 年总 GMV 是多少？
+- 近 12 个月每月 GMV 趋势，画折线图。
+- 2011 年销售额 Top 10 的国家，画柱状图。
+- 取消单占比和退款率是多少？
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User] --> UI[Streamlit UI]
+    UI --> R[OpenHarness Runtime]
+    R --> S[Skill: ecommerce-analyst]
+    R --> T1[duckdb_query]
+    R --> T2[make_chart]
+    R --> T3[profile_data]
+    T1 --> DB[(DuckDB: transactions + sales)]
+    T2 --> DB
+    T3 --> DB
+    DB --> A[Answer + Plotly chart]
+```
+
+The agent is a **plugin** for OpenHarness:
+
+```
+.openharness/
+├─ plugins/ecommerce-tools/
+│  ├─ plugin.json
+│  └─ tools/
+│     ├─ duckdb_query.py
+│     ├─ make_chart.py
+│     └─ profile_data.py
+└─ skills/ecommerce-analyst/SKILL.md
+```
+
+## Data
+
+[UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) — 1,067,371 transaction lines from a UK online retailer, 2009-12-01 to 2011-12-09.
+
+Data quality:
+
+| Metric | Value |
+|---|---:|
+| Rows | 1,067,371 |
+| Distinct customers | 5,942 |
+| Missing `customer_id` | 22.77% |
+| Cancellation rows | 1.83% |
+| Return rows | 2.15% |
+| Positive sales | £20,972,594.57 |
+| Net revenue (incl. negative adjustments) | £19,287,250.57 |
+
+## Evaluation
+
+<!-- EVAL_TABLE -->
+
+## Quickstart
+
+Requires Python 3.12+ and an OpenAI-compatible model endpoint (DeepSeek is used in development).
+
+```powershell
+git clone https://github.com/zerochillL/ecommerce-analyst-agent.git
+cd ecommerce-analyst-agent
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+copy .env.example .env
+# edit .env: OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL
+
+python scripts/download_data.py
+python scripts/build_db.py
+
+$env:OPENHARNESS_CONFIG_DIR = "$PWD\.openharness"
+streamlit run ui/streamlit_app.py
+```
+
+CLI:
+
+```powershell
+$env:OPENHARNESS_CONFIG_DIR = "$PWD\.openharness"
+.\.venv\Scripts\openh.exe -p "2011 年总 GMV 是多少？" -m deepseek-chat --api-format openai --permission-mode auto
+```
+
+Run the evaluation:
+
+```powershell
+.\.venv\Scripts\python.exe eval\run_eval.py --sleep 1
+```
+
+## Design decisions
+
+**Why a `sales` view?** GMV must exclude cancellations, returns, and zero/negative prices. Encoding this once in the database removes a class of prompt-level mistakes; the 50-question eval showed the model follows the view reliably.
+
+**Why AST validation on a read-only connection?** Read-only protects the file; AST validation protects the agent from multi-statement tricks and external file functions. It is defense in depth, not redundancy.
+
+**Why a Skill?** The schema, metric definitions, and output contract are long. A skill is loaded on demand, so the system prompt stays small and the rules stay versioned in the repo.
+
+**Why execution accuracy?** Comparing SQL strings is brittle. The runner executes both gold and predicted SQL and compares result sets with order-insensitive, numeric-tolerant matching.
+
+## Project layout
+
+```
+ecommerce-agent/
+├─ .openharness/            # agent plugin + skill + project config
+├─ data/                    # downloaded data and DuckDB (gitignored)
+├─ eval/                    # 50 questions, runner, report
+├─ mcp_server/              # MCP server exposing duckdb_query
+├─ scripts/                 # download, build, smoke tests
+├─ src/agent_runner.py      # shared OpenHarness runner
+├─ tests/                   # tool security tests
+├─ ui/streamlit_app.py      # demo UI
+├─ CLAUDE.md                # project instructions for the agent
+└─ README.md
+```
+
+## Limitations
+
+- The Streamlit demo is single-turn; each question starts a fresh runtime.
+- The MCP server is included as an integration point; the CLI/Streamlit path is the primary interface.
+- Results depend on the model; the eval report records the exact run.
+- The dataset is historical (2009–2011) and UK-centric.
+
+## Roadmap
+
+- Multi-turn conversation with session persistence.
+- Deploy the Streamlit demo (Community Cloud / Hugging Face Spaces).
+- Add a text-to-SQL baseline to quantify the harness/skill contribution.
+- Add more domains (finance, operations) behind the same tool interface.
+
+## License
+
+MIT. Dataset: CC BY 4.0 (UCI).

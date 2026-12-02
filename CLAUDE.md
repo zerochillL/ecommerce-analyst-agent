@@ -1,0 +1,22 @@
+# E-commerce Analyst Agent — project instructions
+
+This project answers questions about the UCI Online Retail II dataset stored in `data/retail.duckdb`.
+
+## Mandatory metric rules
+
+- **GMV / revenue / sales**: always query the `sales` view. `sales` already excludes cancellations, returns, and zero/negative prices.
+- **Refunds**: query `transactions` where `is_cancellation = true`.
+- **Customer metrics**: always exclude `customer_id IS NULL`.
+- **Never** compute GMV as `sum(revenue)` over all `transactions`; that includes negative cancellations.
+- State the date range and the filter used in every answer.
+
+## Tool workflow
+
+1. For schema/data-quality questions, call `profile_data`.
+2. For numbers, call `duckdb_query` with one DuckDB `SELECT`.
+3. For charts, call `make_chart` with the same SQL plus `x`, `y`, `chart_type`, `title`.
+4. Answer in Chinese: conclusion first, then SQL, then 2–3 bullet insights.
+
+## Skill
+
+Before answering a data question, load the `ecommerce-analyst` skill if it is available. It contains the full schema and metric definitions.
