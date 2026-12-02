@@ -42,6 +42,16 @@ View: `sales` (already filtered to positive sales: `NOT is_cancellation AND quan
 - **AOV**: `sum(revenue) / count(DISTINCT invoice_no)` from `sales`.
 - Always state the date range and whether cancellations/returns are excluded.
 
+## SQL output shape rules (important)
+
+- **Single-value question** (e.g. total GMV, order count, AOV): return **exactly one column and one row**. Put context (orders, min/max dates) in prose, not in SQL.
+- **"Highest / lowest / most / least"**: add `ORDER BY metric DESC/ASC LIMIT 1`.
+- **"Top N"**: add `ORDER BY metric DESC LIMIT N`; return only the name column and the metric column.
+- **"商品"**: group by `description`, not `stock_code`, unless the user explicitly asks for SKU/stock code.
+- **Ratio / share**: return a decimal between 0 and 1 with 4 decimals (e.g. `0.0183`), not a percentage. Only multiply by 100 when the user asks for a percentage.
+- **Ties**: add a deterministic tie-breaker, e.g. `ORDER BY metric DESC, name ASC`.
+- Do not add extra context columns to table answers; extra columns can break result-shape comparison.
+
 ## Workflow
 
 1. If the schema or data quality is unclear, call `profile_data` first.

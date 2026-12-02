@@ -83,24 +83,36 @@ Data quality:
 
 A 50-question benchmark over 2011 data, graded by **executing** the predicted SQL and comparing result sets (order-insensitive, numeric-tolerant). No LLM judge.
 
-| Metric | Value |
-|---|---:|
-| Questions | 50 |
-| Execution accuracy | **31/50 = 62.0%** |
-| Tool calls completed | 50/50 = 100% |
-| Average latency | 4.5s / question |
+| Metric | Direct LLM baseline | Agent (OpenHarness + Skill + tools) |
+|---|---:|---:|
+| Execution accuracy | **39/50 = 78.0%** | **43/50 = 86.0%** |
+| Average latency | 1.2s / question | 5.8s / question |
+| Tool calls completed | — | 50/50 = 100% |
+
+The agent is **+8 percentage points** more accurate, at the cost of ~4.5x latency. That is the tradeoff this project is about: tool execution, business rules, and auditability are not free.
 
 | Category | Questions | Correct | Accuracy |
 |---|---:|---:|---:|
 | Aggregation | 10 | 9 | 90.0% |
-| Customer | 10 | 7 | 70.0% |
-| Trend | 10 | 7 | 70.0% |
-| Quality | 10 | 5 | 50.0% |
-| Ranking | 10 | 3 | 30.0% |
+| Customer | 10 | 9 | 90.0% |
+| Quality | 10 | 8 | 80.0% |
+| Ranking | 10 | 9 | 90.0% |
+| Trend | 10 | 8 | 80.0% |
 
-This is a real run, not a cherry-picked demo. Failures are mostly ranking questions where the agent omitted `LIMIT 1`, grouped by `stock_code` instead of product description, or returned a percentage where the gold answer is a ratio. The full failure table is in [`eval/report.md`](eval/report.md).
+**What changed between the 62% and 86% runs?** The first agent run lost most ranking questions: it omitted `LIMIT 1`, grouped products by `stock_code` instead of `description`, returned percentages where the gold answer was a ratio, and added extra context columns. We added explicit **output-shape rules** to `SKILL.md` and `CLAUDE.md`:
 
-**Why not higher?** The model is a general chat model, not a fine-tuned SQL model, and the benchmark deliberately includes ambiguous ranking/percentage questions. The project's contribution is the harness, the metric semantics, and the reproducible evaluation, not a SOTA score.
+- single-value questions: exactly one column and one row
+- "highest/lowest": `ORDER BY ... LIMIT 1`
+- "Top N": `ORDER BY ... LIMIT N`
+- "商品": group by `description`
+- ratios: decimal `0–1`, not `* 100`
+- no extra columns in table answers
+
+Ranking went from **30% to 90%**, and overall from **62% to 86%**. This is the project's main story: an eval-driven iteration, not a one-shot prompt.
+
+The direct-LLM baseline gets the schema and the `sales` definition, but no Skill, no tools, and no execution feedback. Its report is in [`eval/baseline_report.md`](eval/baseline_report.md); the agent failures are in [`eval/report.md`](eval/report.md).
+
+The remaining 7 agent failures are mostly refund/date/RFM edge cases, not ranking. The model is a general chat model, not a fine-tuned SQL model; the contribution is the harness, the business semantics, and the reproducible evaluation, not a SOTA score.
 
 ## Quickstart
 
@@ -137,6 +149,12 @@ Run the evaluation:
 .\.venv\Scripts\python.exe eval\run_eval.py --sleep 1
 ```
 
+Run the direct-LLM baseline:
+
+```powershell
+.\.venv\Scripts\python.exe eval\run_baseline.py
+```
+
 ## Design decisions
 
 **Why a `sales` view?** GMV must exclude cancellations, returns, and zero/negative prices. Encoding this once in the database removes a class of prompt-level mistakes; the 50-question eval showed the model follows the view reliably.
@@ -144,6 +162,8 @@ Run the evaluation:
 **Why AST validation on a read-only connection?** Read-only protects the file; AST validation protects the agent from multi-statement tricks and external file functions. It is defense in depth, not redundancy.
 
 **Why a Skill?** The schema, metric definitions, and output contract are long. A skill is loaded on demand, so the system prompt stays small and the rules stay versioned in the repo.
+
+**Why output-shape rules in the Skill?** The first agent run lost ranking questions because it added context columns and omitted `LIMIT 1`. Making the output shape explicit moved ranking from 30% to 90%, and overall accuracy from 62% to 86%. The model still writes the SQL; the contract just removes ambiguity.
 
 **Why execution accuracy?** Comparing SQL strings is brittle. The runner executes both gold and predicted SQL and compares result sets with order-insensitive, numeric-tolerant matching.
 

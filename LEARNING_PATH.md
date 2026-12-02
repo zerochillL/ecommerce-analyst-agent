@@ -76,7 +76,7 @@ Test-Path data\retail.duckdb
 
 1. 开头的架构图：User → Streamlit → OpenHarness → Tools → DuckDB。
 2. Quickstart：知道启动需要哪几步。
-3. Evaluation：知道 50 题、62% 是怎么来的。
+3. Evaluation：知道 50 题、86% 是怎么来的，以及 baseline 78% 的对比。
 4. Design decisions：知道为什么用 `sales` 视图、为什么做 AST 校验。
 
 读完后，在笔记里写三个问题，例如：

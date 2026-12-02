@@ -16,7 +16,7 @@ from openharness.tools.base import BaseTool, ToolExecutionContext, ToolResult
 
 class DuckDBQueryInput(BaseModel):
     sql: str = Field(
-        description="一条只读 SELECT 查询；表名是 transactions，字段包括 invoice_no、invoice_date、quantity、unit_price、revenue、customer_id、country 等。",
+        description="一条只读 SELECT 查询；主要表是 transactions，正向销售用 sales 视图；字段包括 invoice_no、invoice_date、quantity、unit_price、revenue、customer_id、country 等。",
     )
     limit: int = Field(default=200, ge=1, le=1000, description="最多返回多少行")
 
@@ -25,7 +25,7 @@ class DuckDBQueryTool(BaseTool):
     name = "duckdb_query"
     description = (
         "对电商交易库执行一条只读 SQL（DuckDB 语法），返回列名和行数据。"
-        "只能查 transactions 表，不能执行 INSERT/UPDATE/DELETE/DROP 等多语句或写操作。"
+        "可查询 transactions 表和 sales 视图；禁止 INSERT/UPDATE/DELETE/DROP 等写操作和多语句。"
     )
     input_model = DuckDBQueryInput
 
